@@ -8,7 +8,7 @@ function portId(direction, transitionId) {
 function nodeHeight(flow, state) {
   const incoming = flow.transitions.filter((transition) => transition.to === state.id).length;
   const outgoing = flow.transitions.filter((transition) => transition.from === state.id).length;
-  return Math.max(104, (Math.max(incoming, outgoing) + 1) * 22 + 54);
+  return Math.max(76, (Math.max(incoming, outgoing) + 1) * 22 + 26);
 }
 
 export async function layoutFlow(flow) {

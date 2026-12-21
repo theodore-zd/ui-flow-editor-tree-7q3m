@@ -4,8 +4,9 @@
 
 ## Concepts
 
-- **State:** a screen, overlay, or external handoff represented in the flow.
+- **View:** a screen, overlay, or external handoff represented as one node. In-place UI effects such as showing a menu are state-change pills on the view, not additional screens.
 - **Transition:** a directed edge between states, labeled with its trigger.
+- **State change:** an optional view-local effect shown as a pill (for example, “Pause menu visible”).
 - **Implemented / proposed / deprecated:** lifecycle status for a state or transition; proposed elements are not current game behavior.
 - **Baseline:** read-only implemented flow used for comparison.
 - **Proposal:** a portable working JSON document that can be edited and reviewed.
