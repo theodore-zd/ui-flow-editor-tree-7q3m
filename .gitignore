@@ -1,0 +1,4 @@
+node_modules/
+dist/
+data/flow.json
+data/flow.json.bak
