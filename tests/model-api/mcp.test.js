@@ -81,6 +81,15 @@ test('initializes with the advertised stdio MCP protocol and lists all first-cla
   assert.deepEqual(tools.find((item) => item.name === 'create_view').inputSchema.required, ['view']);
 });
 
+test('unknown tool and missing required arguments return JSON-RPC errors', async () => {
+  const unknown = await rpc('tools/call', { name: 'not_a_tool', arguments: {} });
+  assert.equal(unknown.error.code, -32000);
+  assert.match(unknown.error.message, /Unknown tool/);
+  const missing = await rpc('tools/call', { name: 'create_view', arguments: {} });
+  assert.ok(missing.result);
+  assert.match(missing.result.content[0].text, /errors/);
+});
+
 test('reads, validates, applies create/update/delete for view, state change, and transition', async () => {
   const initial = await tool('get_ui_flow');
   assert.equal(initial.flow.states.length, 15);

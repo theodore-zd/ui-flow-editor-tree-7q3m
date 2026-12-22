@@ -12,4 +12,4 @@ The browser editor keeps edits in memory; export JSON to persist them. The bundl
 
 ## Run the verification suite
 
-Install Chromium once with `npx playwright install chromium`, then run `npm test`. `npm run test:model` covers model validation, normalization, diffs, Mermaid output, the HTTP API and stdio MCP contract. `npm run test:e2e` launches an isolated Vite server and runs browser workflows against a fresh page for each case. The tests do not write to the normal API flow file.
+Install Chromium once with `npx playwright install chromium`, then run `npm test`. The current suite has 19 model, API, and MCP tests plus 16 real-browser E2E tests. `npm run test:model` covers model validation, normalization, diffs, Mermaid output, HTTP API error/roundtrip/concurrency behavior, and stdio MCP CRUD, layout, diff, and export operations. `npm run test:e2e` launches an isolated Vite server and exercises the editor canvas, node/edge interactions, inspector fields, context menus, layout, undo/redo, import/export, and runtime error-free rendering. The tests do not write to the normal API flow file.

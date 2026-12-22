@@ -56,6 +56,30 @@ test('invalid PUT is rejected without changing the stored flow', async () => {
   assert.deepEqual(await fs.promises.readFile(file, 'utf8'), JSON.stringify(seed, null, 2));
 });
 
+test('validate route returns normalized success and structured validation errors', async () => {
+  const current = await (await getFlow()).json();
+  let response = await fetch(`${baseUrl}/validate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ flow: current.flow }) });
+  assert.equal(response.status, 200);
+  let body = await response.json();
+  assert.deepEqual(body.errors, []);
+  assert.ok(Array.isArray(body.warnings));
+  const invalid = structuredClone(current.flow);
+  invalid.states[0].label = '';
+  response = await fetch(`${baseUrl}/validate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ flow: invalid }) });
+  assert.equal(response.status, 200);
+  body = await response.json();
+  assert.ok(body.errors.some((error) => error.code === 'state_label'));
+});
+
+test('diff and export reject unknown baseline and unsupported format with structured errors', async () => {
+  let response = await fetch(`${baseUrl}/flow/diff?base=missing`);
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).code, 'unknown_baseline');
+  response = await fetch(`${baseUrl}/export?format=csv`);
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).code, 'unsupported_format');
+});
+
 test('valid PUT is atomic, increments ETag, preserves backup, and survives server restart', async () => {
   const flow = (await (await getFlow()).json()).flow;
   flow.title = 'Saved proposal';

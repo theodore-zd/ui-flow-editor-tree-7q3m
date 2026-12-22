@@ -96,7 +96,12 @@ test('transition inspector edits all transition fields and deletes the transitio
 
 test('right-click transition supports edit and delete', async ({ page }) => {
   const edge = page.locator('.svelte-flow__edge[data-id="loading-main-menu"]');
-  await edge.dispatchEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 400, clientY: 400 });
+  const point = await edge.locator('.svelte-flow__edge-path').evaluate((path) => {
+    const local = path.getPointAtLength(path.getTotalLength() / 2);
+    const screen = new DOMPoint(local.x, local.y).matrixTransform(path.getScreenCTM());
+    return { x: screen.x, y: screen.y };
+  });
+  await page.mouse.click(point.x, point.y, { button: 'right' });
   await page.getByRole('menuitem', { name: 'Edit transition' }).click();
   await expect(page.getByText('Transition', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Delete transition' }).click();
@@ -171,6 +176,19 @@ test('manual dragging saves node position and path hover highlights related rout
   await expect(page.locator('.validity')).toContainText('Unsaved changes');
   const moved = (await exportFlow(page)).states.find((state) => state.id === 'loading');
   expect(moved.position).not.toEqual(original.position);
+});
+
+test('clicking a transition selects it and highlights its route', async ({ page }) => {
+  const edge = page.locator('.svelte-flow__edge[data-id="loading-main-menu"]');
+  const point = await edge.locator('.svelte-flow__edge-path').evaluate((path) => {
+    const local = path.getPointAtLength(path.getTotalLength() / 2);
+    const screen = new DOMPoint(local.x, local.y).matrixTransform(path.getScreenCTM());
+    return { x: screen.x, y: screen.y };
+  });
+  await page.mouse.click(point.x, point.y);
+  await expect(page.getByText('Transition', { exact: true })).toBeVisible();
+  await expect(edge).toHaveClass(/selected/);
+  await expect(page.locator('.svelte-flow__edge[data-id="loading-login"] .svelte-flow__edge-path')).toHaveAttribute('style', /opacity:\s*0\.13/);
 });
 
 test('deleting a view confirms and removes connected transitions', async ({ page }) => {

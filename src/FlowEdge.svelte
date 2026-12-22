@@ -10,4 +10,5 @@
 {#if label && selected}<EdgeLabel x={labelX} y={labelY} {labelStyle} selectEdgeOnClick><span>{label}</span></EdgeLabel>{/if}
 <style>
 span{display:block;background:#1a2a34;border:1px solid #42606f;border-radius:5px;padding:3px 6px;color:#e8f2f7;font:600 12px/1.25 Inter,ui-sans-serif,system-ui;white-space:nowrap;box-shadow:0 2px 8px #0006}
+:global(.svelte-flow__edge-interaction){pointer-events:stroke!important}
 </style>
