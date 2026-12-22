@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const node = (page, id) => page.locator(`.svelte-flow__node[data-id="${id}"]`);
+const exportFlow = async (page) => { const download=page.waitForEvent('download'); await page.getByRole('button',{name:'Export JSON'}).click(); const artifact=await download; const stream=await artifact.createReadStream(); let text=''; for await(const chunk of stream) text+=chunk; return JSON.parse(text); };
 const readExport = async (page) => {
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export JSON' }).click();
@@ -44,21 +45,17 @@ test('clicking a view highlights its path', async ({ page }) => {
   await expect(node(page, 'renderer').locator('.card')).toHaveClass(/dimmed/);
 });
 
-test('Escape closes a context menu and state-change context actions edit and delete', async ({ page }) => {
+test('Escape closes variable management and detached variable edits persist', async ({ page }) => {
   await page.goto('/');
-  await node(page, 'change:change-loading-check').click({ button: 'right' });
-  await expect(page.getByRole('menuitem', { name: 'Edit state change' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('menu')).toHaveCount(0);
-
-  await node(page, 'change:change-loading-check').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Edit state change' }).click();
-  await expect(page.locator('.inspector-head b')).toHaveText('State change');
-  await page.getByLabel('State change').fill('Session check in progress');
-  await expect(node(page, 'change:change-loading-check')).toContainText('Session check in progress');
-  await node(page, 'change:change-loading-check').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Delete state change' }).click();
-  await expect(node(page, 'change:change-loading-check')).toHaveCount(0);
+  await page.getByRole('button', { name: /Variables/ }).click();
+  await expect(page.locator('.inspector-head b')).toHaveText('Variables');
+  await page.getByRole('button', { name: '×' }).last().click();
+  await expect(page.locator('.inspector')).toHaveCount(0);
+  await page.getByRole('button', { name: /Variables/ }).click();
+  await page.getByRole('button', { name: /Session check pending/ }).click();
+  await expect(page.locator('.inspector-head b')).toHaveText('Variable');
+  await page.getByRole('textbox', { name: 'Variable' }).fill('Session check active');
+  expect((await exportFlow(page)).variables.some(v => v.label === 'Session check active')).toBe(true);
 });
 
 test('Mermaid export downloads the rendered flow source', async ({ page }) => {

@@ -22,7 +22,6 @@ async function call(name, args) {
     flow.states = flow.states.filter((state) => (!args.group || state.group === args.group) && (!args.status || state.status === args.status));
     const ids = new Set(flow.states.map((state) => state.id));
     flow.transitions = flow.transitions.filter((transition) => ids.has(transition.from) && ids.has(transition.to));
-    flow.stateChanges = flow.stateChanges.filter((change) => ids.has(change.viewId));
     return { ...value, flow };
   }
   if (name === 'validate_ui_flow') return validate(normalizeFlow(args.flow));
@@ -37,10 +36,10 @@ async function call(name, args) {
   };
   if (name === 'create_view') flow.states.push(args.view);
   else if (name === 'update_view') { const i = flow.states.findIndex(s => s.id === args.id); if (i < 0) throw new Error(`Unknown view ${args.id}`); if ('id' in args.patch) throw new Error('View IDs are stable and cannot be changed'); flow.states[i] = { ...flow.states[i], ...args.patch }; }
-  else if (name === 'delete_view') { removeById(flow.states, args.id, 'view'); flow.transitions = flow.transitions.filter(t => t.from !== args.id && t.to !== args.id); flow.stateChanges = flow.stateChanges.filter(c => c.viewId !== args.id); }
-  else if (name === 'create_state_change') flow.stateChanges.push(args.stateChange);
-  else if (name === 'update_state_change') { const i = flow.stateChanges.findIndex(c => c.id === args.id); if (i < 0) throw new Error(`Unknown state change ${args.id}`); if ('id' in args.patch) throw new Error('State-change IDs are stable and cannot be changed'); flow.stateChanges[i] = { ...flow.stateChanges[i], ...args.patch }; }
-  else if (name === 'delete_state_change') removeById(flow.stateChanges, args.id, 'state change');
+  else if (name === 'delete_view') { removeById(flow.states, args.id, 'view'); flow.transitions = flow.transitions.filter(t => t.from !== args.id && t.to !== args.id); }
+  else if (name === 'create_variable') flow.variables.push(args.variable);
+  else if (name === 'update_variable') { const i = flow.variables.findIndex(v => v.id === args.id); if (i < 0) throw new Error(`Unknown variable ${args.id}`); if ('id' in args.patch) throw new Error('Variable IDs are stable and cannot be changed'); flow.variables[i] = { ...flow.variables[i], ...args.patch }; }
+  else if (name === 'delete_variable') { removeById(flow.variables, args.id, 'variable'); flow.states = flow.states.map(s => ({...s,variableIds:(s.variableIds||[]).filter(id=>id!==args.id)})); flow.transitions = flow.transitions.map(t => ({...t,variableIds:(t.variableIds||[]).filter(id=>id!==args.id)})); }
   else if (name === 'create_transition') flow.transitions.push(args.transition);
   else if (name === 'update_transition') { const i = flow.transitions.findIndex(t => t.id === args.id); if (i < 0) throw new Error(`Unknown transition ${args.id}`); if ('id' in args.patch) throw new Error('Transition IDs are stable and cannot be changed'); flow.transitions[i] = { ...flow.transitions[i], ...args.patch }; }
   else if (name === 'delete_transition') removeById(flow.transitions, args.id, 'transition');
@@ -51,16 +50,16 @@ async function call(name, args) {
   return write(flow, current.revision);
 }
 
-const tools = ['get_ui_flow','validate_ui_flow','create_view','update_view','delete_view','create_state_change','update_state_change','delete_state_change','create_transition','update_transition','delete_transition','auto_layout','diff_ui_flows','export_ui_flow'];
+const tools = ['get_ui_flow','validate_ui_flow','create_view','update_view','delete_view','create_variable','update_variable','delete_variable','create_transition','update_transition','delete_transition','auto_layout','diff_ui_flows','export_ui_flow'];
 const schemas = {
   get_ui_flow: { group: { type: 'string' }, status: { type: 'string', enum: ['implemented', 'proposed', 'deprecated'] } },
   validate_ui_flow: { flow: { type: 'object' } },
   create_view: { view: { type: 'object', description: 'View record, including a stable id and display label.' } },
   update_view: { id: { type: 'string' }, patch: { type: 'object', description: 'Editable view fields; the stable id is unchanged.' } },
   delete_view: { id: { type: 'string' } },
-  create_state_change: { stateChange: { type: 'object', description: 'Detached state-change record with id, viewId, label, status, and notes.' } },
-  update_state_change: { id: { type: 'string' }, patch: { type: 'object' } },
-  delete_state_change: { id: { type: 'string' } },
+  create_variable: { variable: { type: 'object', description: 'Reusable detached variable record with id, label, status, and notes.' } },
+  update_variable: { id: { type: 'string' }, patch: { type: 'object' } },
+  delete_variable: { id: { type: 'string' } },
   create_transition: { transition: { type: 'object', description: 'Transition record with id, from, to, label, status, and optional secondary flag.' } },
   update_transition: { id: { type: 'string' }, patch: { type: 'object' } },
   delete_transition: { id: { type: 'string' } },
@@ -68,7 +67,7 @@ const schemas = {
   diff_ui_flows: { base: { type: 'string' } },
   export_ui_flow: { format: { type: 'string', enum: ['json', 'mermaid'] } }
 };
-const required = { create_view: ['view'], update_view: ['id','patch'], delete_view: ['id'], create_state_change: ['stateChange'], update_state_change: ['id','patch'], delete_state_change: ['id'], create_transition: ['transition'], update_transition: ['id','patch'], delete_transition: ['id'] };
+const required = { create_view: ['view'], update_view: ['id','patch'], delete_view: ['id'], create_variable: ['variable'], update_variable: ['id','patch'], delete_variable: ['id'], create_transition: ['transition'], update_transition: ['id','patch'], delete_transition: ['id'] };
 for await (const chunk of process.stdin) {
   for (const row of chunk.toString().trim().split('\n')) try {
     const message = JSON.parse(row); const out = { jsonrpc: '2.0', id: message.id };

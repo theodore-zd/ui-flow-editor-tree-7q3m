@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.goto('/');
   await expect(page).toHaveTitle('UI Flow Editor');
-  await expect(page.locator('.svelte-flow__node')).toHaveCount(19); // 15 views and 4 state changes
+  await expect(page.locator('.svelte-flow__node')).toHaveCount(15); // 15 view nodes; variables are detached records
 });
 
 test.afterEach(async ({ page }) => { expect(pageErrors).toEqual([]); });
@@ -20,7 +20,7 @@ test('renders the flow with a collapsed navigator and transitions', async ({ pag
   await expect(page.locator('.navigator')).toHaveCount(0);
   await expect(card(page, 'Loading')).toBeVisible();
   await page.screenshot({ path: 'test-results/editor-initial.png', fullPage: true });
-  await expect(page.locator('.svelte-flow__edge')).toHaveCount(32); // 28 navigation transitions and 4 view-change links
+  await expect(page.locator('.svelte-flow__edge')).toHaveCount(28); // Navigation transitions only
 });
 
 test('navigator searches and opens editable view inspector', async ({ page }) => {
@@ -28,8 +28,8 @@ test('navigator searches and opens editable view inspector', async ({ page }) =>
   await page.getByPlaceholder('Find a state…').fill('Main Menu');
   await expect(page.locator('.navigator .row')).toHaveCount(1);
   await page.locator('.navigator .row').click();
-  await expect(page.getByText('View', { exact: true })).toBeVisible();
-  await page.getByLabel('State name').fill('Main Menu QA');
+  await expect(page.locator('.inspector-head b')).toHaveText('View');
+  await page.getByLabel('View name').fill('Main Menu QA');
   await page.getByLabel('Type').selectOption('overlay');
   await page.getByLabel('Status').selectOption('proposed');
   await page.getByLabel('Group').fill('menus');
@@ -40,7 +40,7 @@ test('navigator searches and opens editable view inspector', async ({ page }) =>
   await page.getByRole('spinbutton', { name: 'Y' }).fill('310');
   await page.getByLabel('Entry state').check();
   await expect(page.locator('.validity')).toContainText('Unsaved changes');
-  await expect(page.getByLabel('State name')).toHaveValue('Main Menu QA');
+  await expect(page.getByLabel('View name')).toHaveValue('Main Menu QA');
   await expect(page.getByLabel('Description')).toHaveValue('Editable view description');
   await expect(page.getByLabel('State notes')).toHaveValue('Visited from the test suite');
   await expect(page.getByLabel('Tags')).toHaveValue('menu, shared');
@@ -50,7 +50,7 @@ test('navigator searches and opens editable view inspector', async ({ page }) =>
 test('right-click view offers editing and adding, and undo/redo work', async ({ page }) => {
   await node(page, 'Loading').click({ button: 'right' });
   await page.getByRole('menuitem', { name: '＋ Add view' }).click();
-  await expect(page.getByLabel('State name')).toHaveValue('New state');
+  await expect(page.getByLabel('View name')).toHaveValue('New state');
   await expect(page.locator('button[title="Undo"]')).toBeEnabled();
   await page.locator('button[title="Undo"]').click();
   await expect(page.locator('.validity')).toHaveText('Undone');
@@ -75,8 +75,27 @@ test('right-click canvas creates a view at the clicked canvas position', async (
   const canvas = page.locator('.svelte-flow__pane');
   await canvas.click({ button: 'right', position: { x: 40, y: 40 } });
   await page.getByRole('menuitem', { name: '＋ Add view' }).click();
-  await expect(page.getByLabel('State name')).toHaveValue('New state');
+  await expect(page.getByLabel('View name')).toHaveValue('New state');
   await expect(page.locator('.validity')).toContainText('Unsaved changes');
+});
+
+test('decision, start and end nodes render as flowchart shapes and remain unconnected until routed', async ({ page }) => {
+  await page.getByRole('button', { name: '＋ Decision' }).click();
+  await page.getByLabel('View name').fill('Authenticated?');
+  await expect(card(page, 'Authenticated?')).toHaveClass(/decision-node/);
+  await expect(page.getByLabel('Flowchart node')).toHaveValue('decision');
+  await page.getByRole('button', { name: '＋ Start', exact: true }).click();
+  await page.getByLabel('View name').fill('Session entry');
+  await expect(card(page, 'Session entry')).toHaveClass(/start-node/);
+  await page.getByRole('button', { name: '＋ End', exact: true }).click();
+  await page.getByLabel('View name').fill('Complete');
+  await expect(card(page, 'Complete')).toHaveClass(/end-node/);
+  const flow = await exportFlow(page);
+  expect(flow.states.find(state => state.label === 'Authenticated?').nodeType).toBe('decision');
+  expect(flow.states.find(state => state.label === 'Session entry').nodeType).toBe('start');
+  expect(flow.states.find(state => state.label === 'Session entry').entry).toBe(true);
+  expect(flow.states.find(state => state.label === 'Complete').nodeType).toBe('end');
+  expect(flow.transitions.length).toBe(28);
 });
 
 test('transition inspector edits all transition fields and deletes the transition', async ({ page }) => {
@@ -105,21 +124,26 @@ test('right-click transition supports edit and delete', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Edit transition' }).click();
   await expect(page.getByText('Transition', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Delete transition' }).click();
-  await expect(page.locator('.svelte-flow__edge')).toHaveCount(31);
+  await expect(page.locator('.svelte-flow__edge')).toHaveCount(27);
 });
 
-test('state changes can be created, edited, and removed from a view context menu', async ({ page }) => {
-  await node(page, 'Loading').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: '＋ Add state change' }).click();
-  await expect(page.locator('.inspector-head b')).toHaveText('State change');
-  await page.getByLabel('State change').fill('Loading ready');
-  await page.locator('.inspector select').nth(0).selectOption('login');
-  await page.getByLabel('Status').selectOption('implemented');
-  await page.getByLabel('Notes').fill('State-local activity');
-  await expect(page.getByLabel('Notes')).toHaveValue('State-local activity');
-  await expect(card(page, 'Loading ready')).toBeVisible();
-  await page.getByRole('button', { name: 'Delete state change' }).click();
-  await expect(card(page, 'Loading ready')).toHaveCount(0);
+test('detached variables can be created and attached to a view', async ({ page }) => {
+  await page.getByRole('button', { name: /Variables/ }).click();
+  await page.getByRole('button', { name: '＋ Variable' }).click();
+  await page.getByRole('textbox', { name: 'Variable' }).fill('Session ready');
+  await page.getByRole('button', { name: '×' }).click();
+  await node(page, 'Loading').click();
+  await page.locator('.inspector label.check').filter({ hasText: 'Session ready' }).locator('input').check();
+  await expect(card(page, 'Session ready')).toBeVisible();
+  const edge = page.locator('.svelte-flow__edge[data-id="loading-login"]');
+  const point = await edge.locator('.svelte-flow__edge-path').evaluate((path) => { const local = path.getPointAtLength(path.getTotalLength() / 2); const screen = new DOMPoint(local.x, local.y).matrixTransform(path.getScreenCTM()); return { x: screen.x, y: screen.y }; });
+  await page.mouse.click(point.x, point.y);
+  await expect(page.locator('.inspector-head b')).toHaveText('Transition');
+  await page.locator('.inspector label.check').filter({ hasText: 'Session ready' }).locator('input').check();
+  await expect(page.locator('.svelte-flow__edge-label')).toContainText('Session ready');
+  const exported = await exportFlow(page);
+  expect(exported.transitions.find(t => t.id === 'loading-login').variableIds).toContain(exported.variables.find(v => v.label === 'Session ready').id);
+  expect(exported.variables.some(v => v.label === 'Session ready')).toBe(true);
 });
 
 test('flow settings, baseline diff, Mermaid preview, JSON export and import work', async ({ page }) => {
@@ -197,8 +221,8 @@ test('deleting a view confirms and removes connected transitions', async ({ page
   await view.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Delete view' }).click();
   await expect(card(page, 'Session Recovery')).toHaveCount(0);
-  await expect(page.locator('.svelte-flow__node')).toHaveCount(18);
-  await expect(page.locator('.svelte-flow__edge')).toHaveCount(29);
+  await expect(page.locator('.svelte-flow__node')).toHaveCount(14);
+  await expect(page.locator('.svelte-flow__edge')).toHaveCount(25);
 });
 
 test('return route toggle and auto-layout preserve visible graph nodes', async ({ page }) => {
@@ -209,6 +233,6 @@ test('return route toggle and auto-layout preserve visible graph nodes', async (
   await expect.poll(() => page.locator('.svelte-flow__edge').count()).toBeLessThan(edgeCount);
   await page.getByRole('button', { name: 'Auto layout' }).click();
   await expect(page.locator('.validity')).toContainText('Auto-layout complete');
-  await expect(page.locator('.svelte-flow__node')).toHaveCount(19);
+  await expect(page.locator('.svelte-flow__node')).toHaveCount(15);
 });
 

@@ -9,17 +9,35 @@ export const seed={schemaVersion:1,flowId:'arckius-ui',title:'Arckius UI flow',r
 ['account-main-menu','account','main-menu','return_to (often Main Menu; may be Renderer)'],['settings-main-menu','settings','main-menu','return_to (often Main Menu; may be Renderer)'],
 ['playing-paused','playing','paused','pause'],['playing-run-result','playing','run-result','terminal run'],['paused-playing','paused','playing','resume'],['paused-generated-world-confirm','paused','generated-world-confirm','generate world'],['generated-world-confirm-paused','generated-world-confirm','paused','cancel'],['run-result-character-select','run-result','character-select','return to roster'],
 ['renderer-account','renderer','account','F1'],['renderer-settings','renderer','settings','F3']
-].map(([id,from,to,label])=>({id,from,to,label,status:'implemented',notes:'',secondary:['login-account','session-recovery-login','character-create-character-select','character-select-playing','character-select-run-result','creation-tools-sprite-creation','sprite-creation-creation-tools','account-main-menu','settings-main-menu','playing-paused','playing-run-result','paused-playing','paused-generated-world-confirm','generated-world-confirm-paused','run-result-character-select','renderer-account','renderer-settings'].includes(id)})),stateChanges:[{id:'change-main-menu-visible',viewId:'main-menu',label:'Main menu visible',status:'implemented',notes:''},{id:'change-loading-check',viewId:'loading',label:'Session check pending',status:'implemented',notes:''},{id:'change-pause-menu-visible',viewId:'paused',label:'Pause menu visible',status:'implemented',notes:''},{id:'change-world-confirm-visible',viewId:'generated-world-confirm',label:'World confirmation visible',status:'implemented',notes:''}],metadata:{source:'Arckius wiki/system-model/experiences/ui-screen-flow-map.md',updatedAt:'',updatedBy:''}};
+].map(([id,from,to,label])=>({id,from,to,label,status:'implemented',notes:'',secondary:['login-account','session-recovery-login','character-create-character-select','character-select-playing','character-select-run-result','creation-tools-sprite-creation','sprite-creation-creation-tools','account-main-menu','settings-main-menu','playing-paused','playing-run-result','paused-playing','paused-generated-world-confirm','generated-world-confirm-paused','run-result-character-select','renderer-account','renderer-settings'].includes(id)})),variables:[{id:'change-main-menu-visible',label:'Main menu visible',status:'implemented'},{id:'change-loading-check',label:'Session check pending',status:'implemented'},{id:'change-pause-menu-visible',label:'Pause menu visible',status:'implemented'},{id:'change-world-confirm-visible',label:'World confirmation visible',status:'implemented'}],metadata:{source:'Arckius wiki/system-model/experiences/ui-screen-flow-map.md',updatedAt:'',updatedBy:''}};
+seed.states.find(s=>s.id==='main-menu').variableIds=['change-main-menu-visible'];seed.states.find(s=>s.id==='loading').variableIds=['change-loading-check'];seed.states.find(s=>s.id==='paused').variableIds=['change-pause-menu-visible'];seed.states.find(s=>s.id==='generated-world-confirm').variableIds=['change-world-confirm-visible'];
 export function normalizeFlow(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
   const flow = structuredClone(value);
   flow.transitions ??= [];
   flow.stateChanges ??= [];
+  flow.variables ??= [];
+  for (const state of flow.states || []) {
+    if (state?.nodeType === 'terminal') state.nodeType = state.entry ? 'start' : 'end';
+    if (state?.nodeType === 'start') state.entry = true;
+  }
+  for (const change of flow.stateChanges) {
+    if (!change || typeof change !== 'object') continue;
+    if (!flow.variables.some((variable) => variable.id === change.id)) {
+      flow.variables.push({ id: change.id, label: change.label, notes: change.notes || '', status: change.status || 'implemented' });
+    }
+    const view = flow.states?.find((state) => state.id === change.viewId);
+    if (view) { view.variableIds ??= []; if (!view.variableIds.includes(change.id)) view.variableIds.push(change.id); }
+  }
+  for (const transition of flow.transitions) transition.variableIds ??= [];
+  flow.stateChanges = [];
   if (Array.isArray(flow.states)) {
     for (const state of flow.states) {
       if (!state || typeof state !== 'object' || Array.isArray(state) || !Array.isArray(state.stateChanges)) continue;
       for (const [index, label] of state.stateChanges.entries()) {
-        flow.stateChanges.push({ id: `${state.id}-change-${index + 1}`, viewId: state.id, label, status: 'implemented', notes: '' });
+        const id = `${state.id}-change-${index + 1}`;
+        flow.variables.push({ id, label, status: 'implemented', notes: '' });
+        state.variableIds ??= []; state.variableIds.push(id);
       }
       delete state.stateChanges;
     }
@@ -50,6 +68,7 @@ export function validate(flow) {
     if (!usableId(state.id) || stateIds.has(state.id)) errors.push(issue('state_id', `states.${index}.id`, 'State IDs must be unique, non-empty, and safe for export'));
     if (usableId(state.id)) stateIds.add(state.id);
     if (typeof state.label !== 'string' || !state.label.trim()) errors.push(issue('state_label', `states.${index}.label`, 'State label is required'));
+    if (state.nodeType !== undefined && !['decision', 'start', 'end'].includes(state.nodeType)) errors.push(issue('state_node_type', `states.${index}.nodeType`, 'Node type must be decision, start, or end'));
   });
 
   if (!Array.isArray(flow.transitions)) errors.push(issue('transitions_shape', 'transitions', 'Transitions must be an array'));
@@ -64,21 +83,23 @@ export function validate(flow) {
     if (usableId(transition.id)) transitionIds.add(transition.id);
     if (!stateIds.has(transition.from) || !stateIds.has(transition.to)) errors.push(issue('missing_state', `transitions.${index}`, 'Transition references a missing state'));
     if (typeof transition.label !== 'string' || !transition.label.trim()) errors.push(issue('transition_label', `transitions.${index}.label`, 'Transition label is required'));
+    if (states.find(state => state?.id === transition.from)?.nodeType === 'decision' && typeof transition.label === 'string' && !transition.label.trim()) errors.push(issue('decision_branch_label', `transitions.${index}.label`, 'Decision branches require a label'));
   });
 
-  if (!Array.isArray(flow.stateChanges)) errors.push(issue('state_changes_shape', 'stateChanges', 'State changes must be an array'));
-  const changes = Array.isArray(flow.stateChanges) ? flow.stateChanges : [];
-  const changeIds = new Set();
-  changes.forEach((change, index) => {
-    if (!isRecord(change)) {
-      errors.push(issue('state_change_shape', `stateChanges.${index}`, 'State change must be an object'));
-      return;
-    }
-    if (!usableId(change.id) || changeIds.has(change.id)) errors.push(issue('state_change_id', `stateChanges.${index}.id`, 'State-change IDs must be unique, non-empty, and safe for export'));
-    if (usableId(change.id)) changeIds.add(change.id);
-    if (!stateIds.has(change.viewId)) errors.push(issue('state_change_view', `stateChanges.${index}.viewId`, 'State change must reference an existing view'));
-    if (typeof change.label !== 'string' || !change.label.trim()) errors.push(issue('state_change_label', `stateChanges.${index}.label`, 'State-change label is required'));
-  });
+  const variableIds = new Set();
+  const variables = Array.isArray(flow.variables) ? flow.variables : [];
+  for (const [index, variable] of variables.entries()) {
+    if (!isRecord(variable)) { errors.push(issue('variable_shape', `variables.${index}`, 'Variable must be an object')); continue; }
+    if (!usableId(variable.id) || variableIds.has(variable.id)) errors.push(issue('variable_id', `variables.${index}.id`, 'Variable IDs must be unique and safe'));
+    if (usableId(variable.id)) variableIds.add(variable.id);
+    if (typeof variable.label !== 'string' || !variable.label.trim()) errors.push(issue('variable_label', `variables.${index}.label`, 'Variable label is required'));
+  }
+  for (const [collection, records] of [['states', states], ['transitions', transitions]]) for (const [index, record] of records.entries()) {
+    if (!isRecord(record) || record.variableIds === undefined) continue;
+    if (!Array.isArray(record.variableIds)) errors.push(issue('variable_refs_shape', `${collection}.${index}.variableIds`, 'Variable references must be an array'));
+    else for (const id of record.variableIds) if (!variableIds.has(id)) errors.push(issue('missing_variable', `${collection}.${index}.variableIds`, `Unknown variable: ${id}`));
+  }
+
 
   const validStates = states.filter((state) => isRecord(state) && usableId(state.id));
   const hasEntry = validStates.some((state) => state.entry);
@@ -132,7 +153,12 @@ export function mermaid(flow) {
   const transitions = Array.isArray(flow?.transitions) ? flow.transitions.filter(isRecord) : [];
   const used = new Set();
   const ids = new Map(states.map((state) => [state.id, safeMermaidId(state.id, used)]));
-  const lines = ['flowchart LR', ...states.map((state) => `  ${ids.get(state.id)}["${escapeMermaidLabel(state.label)}"]`)];
+  const lines = ['flowchart LR', ...states.map((state) => {
+    const label = escapeMermaidLabel(state.label);
+    if (state.nodeType === 'decision') return `  ${ids.get(state.id)}{"${label}"}`;
+    if (state.nodeType === 'start' || state.nodeType === 'end' || state.nodeType === 'terminal') return `  ${ids.get(state.id)}(["${label}"])`;
+    return `  ${ids.get(state.id)}["${label}"]`;
+  })];
   for (const transition of transitions) {
     const from = ids.get(transition.from) || safeMermaidId(transition.from, used);
     const to = ids.get(transition.to) || safeMermaidId(transition.to, used);
@@ -150,7 +176,7 @@ function comparable(record, type) {
 
 export function diffFlows(base, current) {
   const result = { added: [], changed: [], removed: [] };
-  for (const type of ['states', 'transitions', 'stateChanges']) {
+  for (const type of ['states', 'transitions', 'variables']) {
     const before = new Map((Array.isArray(base?.[type]) ? base[type] : []).filter((record) => isRecord(record) && typeof record.id === 'string').map((record) => [record.id, record]));
     const after = new Map((Array.isArray(current?.[type]) ? current[type] : []).filter((record) => isRecord(record) && typeof record.id === 'string').map((record) => [record.id, record]));
     for (const [id, record] of after) {

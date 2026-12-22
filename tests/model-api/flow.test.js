@@ -2,9 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeFlow, validate, mermaid, diffFlows, seed } from '../../src/lib/flow.js';
 test('normalization preserves roundtrip fields and tolerates malformed structures in validation',()=>{
- const f=normalizeFlow({...structuredClone(seed), states:[{id:'a',label:'A',stateChanges:['one']}],transitions:undefined,stateChanges:[]});
- assert.equal(f.stateChanges[0].viewId,'a'); assert.deepEqual(validate({...f,transitions:[null]}).errors.map(x=>x.code),['transition_shape']);
+ const f=normalizeFlow({schemaVersion:1,states:[{id:'a',label:'A',stateChanges:['one']}],transitions:undefined,stateChanges:[]});
+ assert.equal(f.variables[0].label,'one'); assert.deepEqual(validate({...f,transitions:[null]}).errors.map(x=>x.code),['transition_shape']);
  assert.ok(validate({schemaVersion:1,states:[null]}).errors.length);
+});
+test('legacy state changes migrate into detached variables with view references',()=>{
+ const legacy={schemaVersion:1,states:[{id:'view-a',label:'A',stateChanges:['Busy']}],transitions:[],stateChanges:[{id:'v2',viewId:'view-a',label:'Ready'}]};
+ const flow=normalizeFlow(legacy);
+ assert.deepEqual(flow.stateChanges,[]);
+ assert.deepEqual(flow.variables.map(v=>v.id),['v2','view-a-change-1']);
+ assert.deepEqual(flow.states[0].variableIds,['v2','view-a-change-1']);
+ assert.deepEqual(flow.transitions,[]);
+});
+test('variables can be unattached and references are validated',()=>{
+ const flow=normalizeFlow({schemaVersion:1,states:[{id:'a',label:'A'}],transitions:[],variables:[{id:'unused',label:'Unused'}]});
+ assert.deepEqual(validate(flow).errors,[]);
+ flow.states[0].variableIds=['missing'];
+ assert.ok(validate(flow).errors.some(e=>e.code==='missing_variable'));
+});
+test('legacy terminal nodes normalize and Mermaid preserves flowchart symbols',()=>{
+ const flow=normalizeFlow({schemaVersion:1,states:[{id:'start',label:'Begin',nodeType:'terminal',entry:true},{id:'decision',label:'Ready?',nodeType:'decision'},{id:'end',label:'Finish',nodeType:'terminal'}],transitions:[]});
+ assert.deepEqual(flow.states.map(s=>s.nodeType),['start','decision','end']);
+ const output=mermaid(flow); assert.match(output,/start\(\["Begin"\]\)/); assert.match(output,/decision\{"Ready\?"\}/); assert.match(output,/end\(\["Finish"\]\)/);
 });
 test('Mermaid escapes node IDs and labels safely',()=>{
  const f={schemaVersion:1,states:[{id:'a-b',label:'A "quoted"'}],transitions:[{id:'t',from:'a-b',to:'a-b',label:'x|y\nz'}]};
@@ -19,13 +38,13 @@ test('diff ignores diagram coordinates and cable routing metadata',()=>{
  const d=diffFlows(seed,f); assert.deepEqual(d,{added:[],changed:[],removed:[]});
 });
 test('validation returns stable shape errors for malformed collections and records',()=>{
- const result=validate({schemaVersion:1,states:[null],transitions:[null],stateChanges:[null]});
- assert.deepEqual(result.errors.map(x=>x.code),['state_shape','transition_shape','state_change_shape']);
+ const result=validate({schemaVersion:1,states:[null],transitions:[null],variables:[null]});
+ assert.deepEqual(result.errors.map(x=>x.code),['state_shape','transition_shape','variable_shape']);
  assert.equal(normalizeFlow(null),null);
 });
 test('validation reports non-array collections without throwing',()=>{
- const result=validate({schemaVersion:1,states:{},transitions:{},stateChanges:{}});
- assert.deepEqual(result.errors.map(x=>x.code),['states_shape','empty_flow','transitions_shape','state_changes_shape']);
+ const result=validate({schemaVersion:1,states:{},transitions:{},variables:{}});
+ assert.deepEqual(result.errors.map(x=>x.code),['states_shape','empty_flow','transitions_shape']);
 });
 test('validation warns about duplicate transitions, orphan states and unreachable states',()=>{
  const flow={schemaVersion:1,states:[{id:'entry',label:'Entry',entry:true},{id:'next',label:'Next'},{id:'orphan',label:'Orphan'}],transitions:[{id:'go',from:'entry',to:'next',label:'go'},{id:'go-copy',from:'entry',to:'next',label:'go'}],stateChanges:[]};

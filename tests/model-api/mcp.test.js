@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { createFlowApi } from '../../server/index.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const expectedTools = ['get_ui_flow','validate_ui_flow','create_view','update_view','delete_view','create_state_change','update_state_change','delete_state_change','create_transition','update_transition','delete_transition','auto_layout','diff_ui_flows','export_ui_flow'];
+const expectedTools = ['get_ui_flow','validate_ui_flow','create_view','update_view','delete_view','create_variable','update_variable','delete_variable','create_transition','update_transition','delete_transition','auto_layout','diff_ui_flows','export_ui_flow'];
 
 let directory;
 let server;
@@ -90,7 +90,7 @@ test('unknown tool and missing required arguments return JSON-RPC errors', async
   assert.match(missing.result.content[0].text, /errors/);
 });
 
-test('reads, validates, applies create/update/delete for view, state change, and transition', async () => {
+test('reads, validates, applies create/update/delete for view, variable, and transition', async () => {
   const initial = await tool('get_ui_flow');
   assert.equal(initial.flow.states.length, 15);
   assert.equal((await tool('validate_ui_flow', { flow: initial.flow })).errors.length, 0);
@@ -104,10 +104,11 @@ test('reads, validates, applies create/update/delete for view, state change, and
   assert.equal((await tool('update_view', { id: 'mcp-view', patch: { label: 'Edited View' } })).flow.states.at(-1).label, 'Edited View');
   assert.match((await tool('update_view', { id: 'mcp-view', patch: { id: 'renamed' } })).error.message, /stable/);
 
-  const stateChange = { id: 'mcp-change', viewId: 'mcp-view', label: 'Visible', status: 'proposed', notes: 'Created by test' };
-  assert.equal((await tool('create_state_change', { stateChange })).flow.stateChanges.at(-1).id, 'mcp-change');
-  assert.equal((await tool('update_state_change', { id: 'mcp-change', patch: { label: 'Open' } })).flow.stateChanges.at(-1).label, 'Open');
-  assert.match((await tool('update_state_change', { id: 'mcp-change', patch: { id: 'renamed' } })).error.message, /stable/);
+  const variable = { id: 'mcp-variable', label: 'Visible', status: 'proposed', notes: 'Created by test' };
+  assert.equal((await tool('create_variable', { variable })).flow.variables.at(-1).id, 'mcp-variable');
+  assert.ok((await tool('get_ui_flow', { group: 'auth' })).flow.variables.some(item => item.id === 'mcp-variable'), 'filtered views keep unused variables in the detached catalog');
+  assert.equal((await tool('update_variable', { id: 'mcp-variable', patch: { label: 'Open' } })).flow.variables.at(-1).label, 'Open');
+  assert.match((await tool('update_variable', { id: 'mcp-variable', patch: { id: 'renamed' } })).error.message, /stable/);
 
   const transition = { id: 'mcp-transition', from: 'loading', to: 'mcp-view', label: 'Open view', status: 'proposed', secondary: true };
   assert.equal((await tool('create_transition', { transition })).flow.transitions.at(-1).id, 'mcp-transition');
@@ -115,7 +116,7 @@ test('reads, validates, applies create/update/delete for view, state change, and
   assert.match((await tool('update_transition', { id: 'mcp-transition', patch: { id: 'renamed' } })).error.message, /stable/);
 
   assert.equal((await tool('delete_transition', { id: 'mcp-transition' })).flow.transitions.some((item) => item.id === 'mcp-transition'), false);
-  assert.equal((await tool('delete_state_change', { id: 'mcp-change' })).flow.stateChanges.some((item) => item.id === 'mcp-change'), false);
+  assert.equal((await tool('delete_variable', { id: 'mcp-variable' })).flow.variables.some((item) => item.id === 'mcp-variable'), false);
   const deleted = await tool('delete_view', { id: 'mcp-view' });
   assert.equal(deleted.flow.states.some((item) => item.id === 'mcp-view'), false);
   assert.equal(deleted.flow.transitions.some((item) => item.to === 'mcp-view'), false);
