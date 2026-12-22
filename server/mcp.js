@@ -1,7 +1,7 @@
 import { validate, mermaid, normalizeFlow } from '../src/lib/flow.js';
 import { layoutFlow } from '../src/lib/layout.js';
 
-const API = 'http://127.0.0.1:4174/api/v1';
+const API = `${process.env.FLOW_API_URL || 'http://127.0.0.1:4174/api/v1'}`.replace(/\/$/, '');
 async function read() {
   const response = await fetch(`${API}/flow`);
   if (!response.ok) throw new Error(`Flow API returned ${response.status}`);
@@ -15,7 +15,16 @@ async function write(flow, revision) {
   return result;
 }
 async function call(name, args) {
-  if (name === 'get_ui_flow') return read();
+  if (name === 'get_ui_flow') {
+    const value = await read();
+    if (!args.group && !args.status) return value;
+    const flow = structuredClone(value.flow);
+    flow.states = flow.states.filter((state) => (!args.group || state.group === args.group) && (!args.status || state.status === args.status));
+    const ids = new Set(flow.states.map((state) => state.id));
+    flow.transitions = flow.transitions.filter((transition) => ids.has(transition.from) && ids.has(transition.to));
+    flow.stateChanges = flow.stateChanges.filter((change) => ids.has(change.viewId));
+    return { ...value, flow };
+  }
   if (name === 'validate_ui_flow') return validate(normalizeFlow(args.flow));
   if (name === 'export_ui_flow') { const { flow } = await read(); return args.format === 'mermaid' ? mermaid(flow) : flow; }
   if (name === 'diff_ui_flows') return fetch(`${API}/flow/diff?base=${encodeURIComponent(args.base || 'implemented')}`).then(r => r.json());
@@ -44,7 +53,7 @@ async function call(name, args) {
 
 const tools = ['get_ui_flow','validate_ui_flow','create_view','update_view','delete_view','create_state_change','update_state_change','delete_state_change','create_transition','update_transition','delete_transition','auto_layout','diff_ui_flows','export_ui_flow'];
 const schemas = {
-  get_ui_flow: {},
+  get_ui_flow: { group: { type: 'string' }, status: { type: 'string', enum: ['implemented', 'proposed', 'deprecated'] } },
   validate_ui_flow: { flow: { type: 'object' } },
   create_view: { view: { type: 'object', description: 'View record, including a stable id and display label.' } },
   update_view: { id: { type: 'string' }, patch: { type: 'object', description: 'Editable view fields; the stable id is unchanged.' } },

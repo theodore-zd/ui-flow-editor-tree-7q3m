@@ -6,6 +6,10 @@ From the repository root run `npm install`, then `npm run dev` and open `http://
 
 ## Edit and hand off
 
-Import a JSON document as a working copy, use the state list and inspector to edit it, validate the result, compare it with the imported baseline, and export JSON or Mermaid. Deleting a state confirms removal of connected transitions. The original imported file is not overwritten.
+Import a JSON document as a working copy, edit views, transitions, and state changes in the inspector, and review the validation summary. Use the baseline diff to inspect changes, then export JSON or Mermaid. Deleting a view confirms removal of connected transitions. The imported file is not overwritten.
 
-The browser editor currently keeps edits in memory; export JSON to persist them. The seed has the 15 screen labels from the proposal, but no transitions because the referenced source map was absent. Do not infer game paths. See [system model](../system-model/overview.md) for the meaning of state statuses.
+The browser editor keeps edits in memory; export JSON to persist them. The bundled seed flow is a working example, not verified game behavior. Refer to [system model](../system-model/overview.md) for the meaning of statuses and [architecture](../architecture/overview.md) for current UI and API boundaries.
+
+## Run the verification suite
+
+Install Chromium once with `npx playwright install chromium`, then run `npm test`. `npm run test:model` covers model validation, normalization, diffs, Mermaid output, the HTTP API and stdio MCP contract. `npm run test:e2e` launches an isolated Vite server and runs browser workflows against a fresh page for each case. The tests do not write to the normal API flow file.

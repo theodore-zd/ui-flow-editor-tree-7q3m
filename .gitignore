@@ -1,4 +1,5 @@
 node_modules/
 dist/
-data/flow.json
-data/flow.json.bak
+playwright-report/
+test-results/
+data/flow.json*
