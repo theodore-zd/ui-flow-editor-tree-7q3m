@@ -122,6 +122,13 @@ test('reads, validates, applies create/update/delete for view, variable, and tra
   assert.equal(deleted.flow.transitions.some((item) => item.to === 'mcp-view'), false);
 });
 
+test('MCP view updates preserve screen mockup data', async () => {
+  const mockup = { width: 390, height: 844, elements: [{ id: 'cta', type: 'button', label: 'Continue', x: 20, y: 100, width: 120, height: 40, props: {} }] };
+  await tool('update_view', { id: 'main-menu', patch: { mockup } });
+  const flow = (await tool('get_ui_flow')).flow;
+  assert.deepEqual(flow.states.find((state) => state.id === 'main-menu').mockup, mockup);
+});
+
 test('rejects invalid operation changes and unknown IDs without persisting', async () => {
   const created = await tool('create_view', { view: { id: 'bad-view', label: '', kind: 'screen', status: 'proposed' } });
   assert.ok(created.errors.some((item) => item.code === 'state_label'));

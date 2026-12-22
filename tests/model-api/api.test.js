@@ -99,6 +99,16 @@ test('valid PUT is atomic, increments ETag, preserves backup, and survives serve
   assert.equal((await response.json()).flow.title, 'Saved proposal');
 });
 
+test('screen mockup data survives API writes and reads', async () => {
+  const flow = (await (await getFlow()).json()).flow;
+  const mockup = { width: 390, height: 844, elements: [{ id: 'heading', type: 'text', label: 'Welcome', x: 18, y: 24, width: 180, height: 32, props: {} }] };
+  flow.states.find((state) => state.id === 'main-menu').mockup = mockup;
+  const response = await fetch(`${baseUrl}/flow`, { method: 'PUT', headers: { 'content-type': 'application/json', 'if-match': '"1"' }, body: JSON.stringify(flow) });
+  assert.equal(response.status, 200);
+  const reloaded = await (await getFlow()).json();
+  assert.deepEqual(reloaded.flow.states.find((state) => state.id === 'main-menu').mockup, mockup);
+});
+
 test('diff and exports reflect the current flow and Mermaid is safe to render', async () => {
   const flow = (await (await getFlow()).json()).flow;
   flow.states.find((state) => state.id === 'loading').label = 'Loading "safe"';

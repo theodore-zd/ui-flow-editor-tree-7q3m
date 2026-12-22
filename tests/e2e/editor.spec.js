@@ -146,6 +146,56 @@ test('detached variables can be created and attached to a view', async ({ page }
   expect(exported.variables.some(v => v.label === 'Session ready')).toBe(true);
 });
 
+test('screen mockup designer adds, edits, drags, resizes and persists wireframe components', async ({ page }) => {
+  await node(page, 'Main Menu').click();
+  await page.getByRole('button', { name: 'Design mockup' }).click();
+  await expect(page.locator('.mockup-canvas')).toBeVisible();
+  await expect(page.locator('.mockup-canvas')).toHaveAttribute('data-width', '390');
+  await page.getByRole('button', { name: 'Add text' }).click();
+  const component = page.locator('.mockup-element').last();
+  await component.click();
+  await page.getByLabel('Component label').fill('Welcome');
+  const originalX = Number(await page.getByLabel('Component X').inputValue());
+  const box = await component.boundingBox();
+  if (!box) throw new Error('Mockup component is not visible');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2 + 30, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => Number(await page.getByLabel('Component X').inputValue())).toBeGreaterThan(originalX);
+  const originalWidth = Number(await page.getByLabel('Component width').inputValue());
+  const resize = component.getByRole('button', { name: 'Resize component' });
+  const resizeBox = await resize.boundingBox();
+  if (!resizeBox) throw new Error('Mockup resize handle is not visible');
+  await page.mouse.move(resizeBox.x + resizeBox.width / 2, resizeBox.y + resizeBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(resizeBox.x + resizeBox.width / 2 + 35, resizeBox.y + resizeBox.height / 2 + 20, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => Number(await page.getByLabel('Component width').inputValue())).toBeGreaterThan(originalWidth);
+  await page.getByRole('button', { name: 'Add button' }).click();
+  await page.locator('.mockup-element').last().click();
+  await page.getByLabel('Component label').fill('Continue');
+  await expect(page.locator('.mockup-canvas .mockup-element')).toHaveCount(2);
+  const componentBoxes = await page.locator('.mockup-canvas .mockup-element').evaluateAll(elements => elements.map(element => {
+    const box = element.getBoundingClientRect();
+    const canvas = element.parentElement.getBoundingClientRect();
+    return { x: box.x - canvas.x, y: box.y - canvas.y, width: box.width, height: box.height };
+  }));
+  expect(componentBoxes[0].x + componentBoxes[0].width <= componentBoxes[1].x || componentBoxes[1].x + componentBoxes[1].width <= componentBoxes[0].x || componentBoxes[0].y + componentBoxes[0].height <= componentBoxes[1].y || componentBoxes[1].y + componentBoxes[1].height <= componentBoxes[0].y).toBe(true);
+  await page.screenshot({ path: 'test-results/screen-mockup.png', fullPage: true });
+  await page.getByRole('button', { name: 'Delete component' }).click();
+  await expect(page.locator('.mockup-canvas .mockup-element')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Close mockup designer' }).click();
+  const flow = await exportFlow(page);
+  const mockup = flow.states.find((state) => state.id === 'main-menu').mockup;
+  expect(mockup.width).toBe(390);
+  expect(mockup.height).toBe(844);
+  expect(mockup.elements.map((element) => element.label)).toEqual(['Welcome']);
+  await node(page, 'Main Menu').click();
+  await page.getByRole('button', { name: 'Design mockup' }).click();
+  await expect(page.locator('.mockup-element')).toHaveCount(1);
+});
+
 test('flow settings, baseline diff, Mermaid preview, JSON export and import work', async ({ page }) => {
   await page.getByRole('button', { name: 'More flow actions' }).click();
   await page.getByRole('button', { name: 'Flow settings' }).click();

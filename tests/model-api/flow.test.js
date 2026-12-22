@@ -37,6 +37,13 @@ test('diff ignores diagram coordinates and cable routing metadata',()=>{
  const f=structuredClone(seed); f.states[0].position.x+=200; f.transitions[0].route=[{x:1,y:2}];
  const d=diffFlows(seed,f); assert.deepEqual(d,{added:[],changed:[],removed:[]});
 });
+test('screen mockups round trip as presentation-only state data',()=>{
+ const f=structuredClone(seed); const mockup={width:390,height:844,elements:[{id:'title',type:'text',label:'Welcome',x:20,y:24,width:180,height:40,props:{fontSize:24}}]};
+ f.states.find(s=>s.id==='main-menu').mockup=mockup;
+ const normalized=normalizeFlow(f); assert.deepEqual(normalized.states.find(s=>s.id==='main-menu').mockup,mockup);
+ assert.deepEqual(validate(normalized).errors,[]);
+ assert.ok(diffFlows(seed,normalized).changed.some(change=>change.type==='states'&&change.id==='main-menu'));
+});
 test('validation returns stable shape errors for malformed collections and records',()=>{
  const result=validate({schemaVersion:1,states:[null],transitions:[null],variables:[null]});
  assert.deepEqual(result.errors.map(x=>x.code),['state_shape','transition_shape','variable_shape']);
