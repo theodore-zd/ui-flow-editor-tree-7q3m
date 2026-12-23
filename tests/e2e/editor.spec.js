@@ -150,7 +150,7 @@ test('screen mockup designer adds, edits, drags, resizes and persists wireframe 
   await node(page, 'Main Menu').click();
   await page.getByRole('button', { name: 'Design mockup' }).click();
   await expect(page.locator('.mockup-canvas')).toBeVisible();
-  await expect(page.locator('.mockup-canvas')).toHaveAttribute('data-width', '390');
+  await expect(page.locator('.mockup-canvas')).toHaveAttribute('data-width', '1440');
   await page.getByRole('button', { name: 'Add text' }).click();
   const component = page.locator('.mockup-element').last();
   await component.click();
@@ -188,9 +188,9 @@ test('screen mockup designer adds, edits, drags, resizes and persists wireframe 
   await page.getByRole('button', { name: 'Close mockup designer' }).click();
   const flow = await exportFlow(page);
   const mockup = flow.states.find((state) => state.id === 'main-menu').mockup;
-  expect(mockup.width).toBe(390);
-  expect(mockup.height).toBe(844);
-  expect(mockup.elements.map((element) => element.label)).toEqual(['Welcome']);
+  expect(mockup.desktop.width).toBe(1440);
+  expect(mockup.desktop.height).toBe(900);
+  expect(mockup.desktop.elements.map((element) => element.label)).toEqual(['Welcome']);
   await node(page, 'Main Menu').click();
   await page.getByRole('button', { name: 'Design mockup' }).click();
   await expect(page.locator('.mockup-element')).toHaveCount(1);
@@ -286,3 +286,31 @@ test('return route toggle and auto-layout preserve visible graph nodes', async (
   await expect(page.locator('.svelte-flow__node')).toHaveCount(15);
 });
 
+
+ test('mockup workspace has independent device designs and editable layers', async ({page}) => {
+  await node(page, 'Main Menu').click();
+  await page.getByRole('button', {name:'Design mockup'}).click();
+  await expect(page.getByRole('heading', {name:'Mockup designer'})).toBeVisible();
+  await page.getByRole('button', {name:'Add banner', exact:true}).click();
+  await page.getByLabel('Component label').fill('Desktop banner');
+  await page.getByRole('button', {name:'Add text', exact:true}).click();
+  await page.getByRole('button', {name:'Move layer down'}).click();
+  await page.getByRole('button', {name:'Select layer Desktop banner'}).click();
+  await page.getByRole('button', {name:'Hide layer Desktop banner'}).click();
+  await expect(page.locator('.mockup-element')).toHaveCount(1);
+  await page.getByRole('button', {name:'Show layer Desktop banner'}).click();
+  await expect(page.locator('.mockup-element')).toHaveCount(2);
+  await page.getByRole('tab', {name:'Phone'}).click();
+  await expect(page.locator('.mockup-canvas')).toHaveAttribute('data-width','390');
+  await expect(page.locator('.mockup-element')).toHaveCount(0);
+  await page.getByRole('button', {name:'Add button',exact:true}).click();
+  await page.getByLabel('Component label').fill('Phone action');
+  await page.getByRole('tab', {name:'Desktop'}).click();
+  await expect(page.locator('.mockup-element')).toHaveCount(2);
+  await page.screenshot({path:'test-results/mockup-desktop.png',fullPage:true});
+  await page.getByRole('button', {name:'Close mockup designer'}).click();
+  const flow = await exportFlow(page);
+  const mockup = flow.states.find(s=>s.id==='main-menu').mockup;
+  expect(mockup.desktop.elements.map(e=>e.label)).toEqual(['Text','Desktop banner']);
+  expect(mockup.phone.elements[0].label).toBe('Phone action');
+ });

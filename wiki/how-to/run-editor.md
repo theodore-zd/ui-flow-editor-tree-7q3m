@@ -13,3 +13,9 @@ The browser editor keeps edits in memory; export JSON to persist them. Legacy st
 ## Run the verification suite
 
 Install Chromium once with `npx playwright install chromium`, then run `npm test`. `npm run test:model` covers model validation, legacy normalization, diffs, Mermaid output, HTTP API behavior, and stdio MCP CRUD, layout, diff, and export operations. `npm run test:e2e` launches an isolated Vite server and exercises the editor canvas, node/edge interactions, inspector fields, context menus, layout, undo/redo, import/export, mockup editing and persistence, and runtime error-free rendering. The tests do not write to the normal API flow file.
+
+### Desktop and phone mockup workspaces
+
+Select a view and choose **Design mockup** to open a dedicated workspace. The banner provides Back to flow, independent Desktop (1440 × 900) and Phone (390 × 844) designs, Fit, zoom, and snapping controls. A device design is created when its first component is added. Existing single mockups are preserved in their matching device design.
+
+Insert text, buttons, inputs, image placeholders, containers, or banners. Layers lists components front to back; select, hide/show, reorder, and delete them. Hidden layers stay editable in the layer list. Drag and resize on the artboard or edit exact geometry in Properties. Snapping uses an 8 px grid and nearby canvas/component edges and centers with pink guides; hold Alt during a move to bypass snapping. Desktop and phone layouts are independent and round-trip in JSON/API/MCP view data.
