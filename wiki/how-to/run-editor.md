@@ -16,6 +16,6 @@ Install Chromium once with `npx playwright install chromium`, then run `npm test
 
 ### Desktop and phone mockup workspaces
 
-Select a view and choose **Design mockup** to open a dedicated workspace. The banner provides Back to flow, independent Desktop (1440 × 900) and Phone (390 × 844) designs, Fit, zoom, and snapping controls. A device design is created when its first component is added. Existing single mockups are preserved in their matching device design.
+Select a view and choose **Design mockup** to open a dedicated workspace. The **Device design** selector at the top of the left sidebar switches between independent Desktop (1440 × 900) and Phone (390 × 844) layouts. The banner provides Back to flow, Fit, zoom, and snapping controls. A device design is created when its first component is added. Existing single mockups are preserved in their matching device design.
 
 Insert text, buttons, inputs, image placeholders, containers, or banners. Layers lists components front to back; select, hide/show, reorder, and delete them. Hidden layers stay editable in the layer list. Drag and resize on the artboard or edit exact geometry in Properties. Snapping uses an 8 px grid and nearby canvas/component edges and centers with pink guides; hold Alt during a move to bypass snapping. Desktop and phone layouts are independent and round-trip in JSON/API/MCP view data.
