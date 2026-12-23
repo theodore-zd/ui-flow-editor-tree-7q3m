@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 
 const node = (page, id) => page.locator(`.svelte-flow__node[data-id="${id}"]`);
-const exportFlow = async (page) => { const download=page.waitForEvent('download'); await page.getByRole('button',{name:'Export JSON'}).click(); const artifact=await download; const stream=await artifact.createReadStream(); let text=''; for await(const chunk of stream) text+=chunk; return JSON.parse(text); };
+const exportFlow = async (page) => { const download=page.waitForEvent('download'); await page.getByRole('button',{name:'File & review'}).click(); await page.getByRole('menuitem',{name:'Export JSON'}).click(); const artifact=await download; const stream=await artifact.createReadStream(); let text=''; for await(const chunk of stream) text+=chunk; return JSON.parse(text); };
 const readExport = async (page) => {
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export JSON' }).click();
+  await page.getByRole('button', { name: 'File & review' }).click();
+  await page.getByRole('menuitem', { name: 'Export JSON' }).click();
   const artifact = await download;
   const stream = await artifact.createReadStream();
   let text = '';
@@ -60,8 +61,8 @@ test('Escape closes variable management and detached variable edits persist', as
 
 test('Mermaid export downloads the rendered flow source', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'More flow actions' }).click();
-  await page.getByRole('button', { name: 'Preview Mermaid' }).click();
+  await page.getByRole('button', { name: 'File & review' }).click();
+  await page.getByRole('menuitem', { name: 'Preview Mermaid' }).click();
   await expect(page.locator('pre')).toContainText('flowchart LR');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export Mermaid' }).click();

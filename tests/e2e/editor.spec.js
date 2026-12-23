@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test';
 const node = (page, label) => page.locator('.svelte-flow__node').filter({ hasText: label }).first();
 const card = (page, label) => page.locator('.card').filter({ hasText: label }).first();
 let pageErrors = [];
-const exportFlow = async (page) => { const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export JSON' }).click(); const artifact = await download; const stream = await artifact.createReadStream(); let text=''; for await (const chunk of stream) text += chunk; return JSON.parse(text); };
+const exportFlow = async (page) => { const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'File & review' }).click();
+  await page.getByRole('menuitem', { name: 'Export JSON' }).click(); const artifact = await download; const stream = await artifact.createReadStream(); let text=''; for await (const chunk of stream) text += chunk; return JSON.parse(text); };
 
 test.beforeEach(async ({ page }) => {
   pageErrors = [];
@@ -60,7 +61,8 @@ test('right-click view offers editing and adding, and undo/redo work', async ({ 
   await page.locator('button[title="Redo"]').click();
   await expect(page.locator('.validity')).toHaveText('Redone');
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export JSON' }).click();
+  await page.getByRole('button', { name: 'File & review' }).click();
+  await page.getByRole('menuitem', { name: 'Export JSON' }).click();
   const artifact = await download;
   const exported = JSON.parse(await artifact.createReadStream().then(async (stream) => {
     let content = '';
@@ -80,14 +82,17 @@ test('right-click canvas creates a view at the clicked canvas position', async (
 });
 
 test('decision, start and end nodes render as flowchart shapes and remain unconnected until routed', async ({ page }) => {
-  await page.getByRole('button', { name: '＋ Decision' }).click();
+  await page.getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('menuitem', { name: '＋ Decision' }).click();
   await page.getByLabel('View name').fill('Authenticated?');
   await expect(card(page, 'Authenticated?')).toHaveClass(/decision-node/);
   await expect(page.getByLabel('Flowchart node')).toHaveValue('decision');
-  await page.getByRole('button', { name: '＋ Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('menuitem', { name: '＋ Start' }).click();
   await page.getByLabel('View name').fill('Session entry');
   await expect(card(page, 'Session entry')).toHaveClass(/start-node/);
-  await page.getByRole('button', { name: '＋ End', exact: true }).click();
+  await page.getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('menuitem', { name: '＋ End' }).click();
   await page.getByLabel('View name').fill('Complete');
   await expect(card(page, 'Complete')).toHaveClass(/end-node/);
   const flow = await exportFlow(page);
@@ -99,7 +104,8 @@ test('decision, start and end nodes render as flowchart shapes and remain unconn
 });
 
 test('transition inspector edits all transition fields and deletes the transition', async ({ page }) => {
-  await page.getByRole('button', { name: '＋ Transition' }).click();
+  await page.getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('menuitem', { name: '＋ Transition' }).click();
   await expect(page.getByText('Transition', { exact: true })).toBeVisible();
   await page.getByLabel('Trigger / label').fill('Test route');
   await page.locator('.inspector select').nth(0).selectOption('loading');
@@ -197,25 +203,26 @@ test('screen mockup designer adds, edits, drags, resizes and persists wireframe 
 });
 
 test('flow settings, baseline diff, Mermaid preview, JSON export and import work', async ({ page }) => {
-  await page.getByRole('button', { name: 'More flow actions' }).click();
-  await page.getByRole('button', { name: 'Flow settings' }).click();
+  await page.getByRole('button', { name: 'File & review' }).click();
+  await page.getByRole('menuitem', { name: 'Flow settings' }).click();
   await page.getByLabel('Title').fill('Test Flow');
   await page.getByLabel('Based on').fill('base-flow-v1');
   await expect(page.getByLabel('Title')).toHaveValue('Test Flow');
   await expect(page.getByLabel('Based on')).toHaveValue('base-flow-v1');
   await page.getByRole('button', { name: '×' }).last().click();
 
-  await page.getByRole('button', { name: 'More flow actions' }).click();
-  await page.getByRole('button', { name: 'Compare baseline' }).click();
+  await page.getByRole('button', { name: 'File & review' }).click();
+  await page.getByRole('menuitem', { name: 'Compare baseline' }).click();
   await expect(page.getByText('Changed flow title: Test Flow')).toBeVisible();
   await expect(page.getByText('Changed state: Loading')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'More flow actions' }).click();
-  await page.getByRole('button', { name: 'Preview Mermaid' }).click();
+  await page.getByRole('button', { name: 'File & review' }).click();
+  await page.getByRole('menuitem', { name: 'Preview Mermaid' }).click();
   await expect(page.locator('pre')).toContainText('flowchart LR');
 
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export JSON' }).click();
+  await page.getByRole('button', { name: 'File & review' }).click();
+  await page.getByRole('menuitem', { name: 'Export JSON' }).click();
   const artifact = await download;
   expect(artifact.suggestedFilename()).toBe('flow.json');
   const exported = JSON.parse(await artifact.createReadStream().then(async (stream) => {
